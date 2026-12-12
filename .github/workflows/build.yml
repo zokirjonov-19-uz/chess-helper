@@ -26,14 +26,21 @@ jobs:
       - name: Stockfish (Android ARM64) yuklab olish
         run: |
           mkdir -p app/src/main/jniLibs/arm64-v8a
-          URL=$(curl -s https://api.github.com/repos/official-stockfish/Stockfish/releases/latest | grep -o 'https://[^"]*stockfish-android-armv8\.tar' | head -n 1)
+          URL=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/official-stockfish/Stockfish/releases/latest \
+            | grep -o 'https://[^"]*android-armv8[^"]*\.tar[^"]*' | head -n 1)
+          if [ -z "$URL" ]; then
+            URL="https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8.tar"
+          fi
           echo "Yuklanmoqda: $URL"
-          curl -L "$URL" -o stockfish.tar
-          tar -xf stockfish.tar
-          BIN_PATH=$(find . -type f -name "stockfish-android-armv8" | head -n 1)
+          curl -fL "$URL" -o stockfish.tar
+          mkdir -p sf_tmp
+          tar -xf stockfish.tar -C sf_tmp
+          BIN_PATH=$(find sf_tmp -type f -name "stockfish*" ! -name "*.txt" ! -name "*.md" | head -n 1)
+          echo "Topilgan binar: $BIN_PATH"
           cp "$BIN_PATH" app/src/main/jniLibs/arm64-v8a/libstockfish.so
           chmod +x app/src/main/jniLibs/arm64-v8a/libstockfish.so
-          rm -rf stockfish.tar stockfish
+          rm -rf stockfish.tar sf_tmp
 
       - name: Debug APK yig'ish
         run: gradle assembleDebug --no-daemon
