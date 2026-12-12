@@ -1,0 +1,45 @@
+name: Build ChessHelper APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodni yuklab olish
+        uses: actions/checkout@v4
+
+      - name: JDK 17 o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Gradle o'rnatish
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Stockfish (Android ARM64) yuklab olish
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          URL=$(curl -s https://api.github.com/repos/official-stockfish/Stockfish/releases/latest | grep -o 'https://[^"]*stockfish-android-armv8\.tar' | head -n 1)
+          echo "Yuklanmoqda: $URL"
+          curl -L "$URL" -o stockfish.tar
+          tar -xf stockfish.tar
+          BIN_PATH=$(find . -type f -name "stockfish-android-armv8" | head -n 1)
+          cp "$BIN_PATH" app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          chmod +x app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          rm -rf stockfish.tar stockfish
+
+      - name: Debug APK yig'ish
+        run: gradle assembleDebug --no-daemon
+
+      - name: Tayyor APK'ni yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessHelper-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
