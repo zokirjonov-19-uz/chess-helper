@@ -23,6 +23,15 @@ class ScreenCaptureManager(private val context: Context) {
     private var screenWidth = 0
     private var screenHeight = 0
 
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            virtualDisplay?.release()
+            virtualDisplay = null
+            imageReader?.close()
+            imageReader = null
+        }
+    }
+
     fun start(resultCode: Int, data: Intent) {
         val metrics = context.resources.displayMetrics
         screenWidth = metrics.widthPixels
@@ -32,6 +41,9 @@ class ScreenCaptureManager(private val context: Context) {
         val projectionManager =
             context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjection = projectionManager.getMediaProjection(resultCode, data)
+
+        // Android 14+ uchun majburiy: createVirtualDisplay dan oldin chaqirilishi shart
+        mediaProjection?.registerCallback(projectionCallback, bgHandler)
 
         imageReader = ImageReader.newInstance(
             screenWidth, screenHeight, PixelFormat.RGBA_8888, 2
@@ -75,6 +87,9 @@ class ScreenCaptureManager(private val context: Context) {
     }
 
     fun stop() {
+        try {
+            mediaProjection?.unregisterCallback(projectionCallback)
+        } catch (_: Exception) {}
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
