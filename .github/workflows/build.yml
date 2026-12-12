@@ -25,22 +25,29 @@ jobs:
 
       - name: Stockfish (Android ARM64) yuklab olish
         run: |
-          mkdir -p app/src/main/jniLibs/arm64-v8a
-          URL=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            https://api.github.com/repos/official-stockfish/Stockfish/releases/latest \
-            | grep -o 'https://[^"]*android-armv8[^"]*\.tar[^"]*' | head -n 1)
-          if [ -z "$URL" ]; then
-            URL="https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8.tar"
+          mkdir -p app/src/main/jniLibs/arm64-v8a sf_tmp
+          URL="https://github.com/official-stockfish/Stockfish/releases/download/sf_16.1/stockfish-android-armv8.tar"
+          if ! curl -fsSL "$URL" -o sf_tmp/stockfish.archive; then
+            echo "sf_16.1 topilmadi, boshqa relizlardan qidirilmoqda..."
+            URL=$(curl -s https://api.github.com/repos/official-stockfish/Stockfish/releases \
+              | jq -r '.[].assets[].browser_download_url' \
+              | grep -i "android" | grep -iE "armv8|arm64" | head -n 1)
+            echo "Topilgan havola: $URL"
+            curl -fL "$URL" -o sf_tmp/stockfish.archive
           fi
-          echo "Yuklanmoqda: $URL"
-          curl -fL "$URL" -o stockfish.tar
-          mkdir -p sf_tmp
-          tar -xf stockfish.tar -C sf_tmp
-          BIN_PATH=$(find sf_tmp -type f -name "stockfish*" ! -name "*.txt" ! -name "*.md" | head -n 1)
+
+          mkdir -p sf_tmp/extracted
+          if file sf_tmp/stockfish.archive | grep -qi "zip"; then
+            unzip -q sf_tmp/stockfish.archive -d sf_tmp/extracted
+          else
+            tar -xf sf_tmp/stockfish.archive -C sf_tmp/extracted
+          fi
+
+          BIN_PATH=$(find sf_tmp/extracted -type f -name "stockfish*" ! -name "*.txt" ! -name "*.md" ! -name "*.nnue" | head -n 1)
           echo "Topilgan binar: $BIN_PATH"
           cp "$BIN_PATH" app/src/main/jniLibs/arm64-v8a/libstockfish.so
           chmod +x app/src/main/jniLibs/arm64-v8a/libstockfish.so
-          rm -rf stockfish.tar sf_tmp
+          rm -rf sf_tmp
 
       - name: Debug APK yig'ish
         run: gradle assembleDebug --no-daemon
